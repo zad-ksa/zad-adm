@@ -1105,7 +1105,8 @@ ${combinedAchievements.length > 0 ? `
                         <p
                           onClick={() => setDetailTask(task)}
                           title={task.title}
-                          className="text-caption font-semibold text-slate-800 dark:text-slate-100 leading-snug cursor-pointer hover:text-primary transition-colors lg:truncate"
+                          // العنوانُ هو المهمة: يُقرأ كاملاً على أسطره، لا يُقصّ بنقاط.
+                          className="text-caption font-semibold text-slate-800 dark:text-slate-100 leading-snug cursor-pointer hover:text-primary transition-colors whitespace-normal break-words"
                         >
                           {task.title}
                         </p>

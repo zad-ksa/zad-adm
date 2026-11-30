@@ -37,7 +37,8 @@ export async function countNewCalendarEvents(charityUserId: string, charityId: s
   try {
     const since = await newBoundary(charityUserId, charityId);
     if (!since) return 0;
-    return await prisma.calendarEvent.count({ where: { createdAt: { gt: since } } });
+    // مناسباتُ زادٍ وحدَها: ما أضافته الجمعيةُ لنفسها ليس خبراً من زاد.
+    return await prisma.calendarEvent.count({ where: { createdAt: { gt: since }, charityId: null } });
   } catch (error) {
     console.error("countNewCalendarEvents", error);
     return 0;
@@ -55,10 +56,16 @@ export async function loadCalendarEvents(opts: {
   const since = opts.member ? await newBoundary(opts.member.charityUserId, opts.member.charityId) : null;
   const rows = await prisma.calendarEvent.findMany({
     where: {
+      // مناسباتُ زادٍ المشتركة، ومعها مناسباتُ الجمعية المعروضة وحدَها.
       startsOn: { lte: new Date(`${CALENDAR_TO}T00:00:00Z`) },
-      OR: [
-        { endsOn: { gte: new Date(`${CALENDAR_FROM}T00:00:00Z`) } },
-        { endsOn: null, startsOn: { gte: new Date(`${CALENDAR_FROM}T00:00:00Z`) } },
+      AND: [
+        opts.charityId ? { OR: [{ charityId: null }, { charityId: opts.charityId }] } : { charityId: null },
+        {
+          OR: [
+            { endsOn: { gte: new Date(`${CALENDAR_FROM}T00:00:00Z`) } },
+            { endsOn: null, startsOn: { gte: new Date(`${CALENDAR_FROM}T00:00:00Z`) } },
+          ],
+        },
       ],
     },
     orderBy: [{ startsOn: "asc" }, { title: "asc" }],
@@ -71,7 +78,9 @@ export async function loadCalendarEvents(opts: {
       category: true,
       approximate: true,
       createdAt: true,
+      charityId: true,
       marks: opts.charityId ? { where: { charityId: opts.charityId }, select: { id: true } } : false,
+      hidden: opts.charityId ? { where: { charityId: opts.charityId }, select: { id: true } } : false,
     },
   });
   return rows.map((r) => ({
@@ -83,7 +92,9 @@ export async function loadCalendarEvents(opts: {
     category: toCategory(r.category),
     approximate: r.approximate,
     marked: !!opts.charityId && (r.marks?.length ?? 0) > 0,
-    isNew: opts.member ? isNewFor(r.createdAt, since, null) : false,
+    isNew: opts.member && !r.charityId ? isNewFor(r.createdAt, since, null) : false,
+    own: !!r.charityId,
+    hidden: (r.hidden?.length ?? 0) > 0,
   }));
 }
 

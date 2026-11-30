@@ -10,6 +10,8 @@ export const CALENDAR_CATEGORIES = [
   { key: "RELIGIOUS", label: "ديني", dot: "bg-teal-500", chip: "border-teal-200 bg-teal-50 text-teal-800 dark:border-teal-500/30 dark:bg-teal-500/10 dark:text-teal-200" },
   { key: "INTERNATIONAL", label: "يوم عالمي", dot: "bg-violet-500", chip: "border-violet-200 bg-violet-50 text-violet-800 dark:border-violet-500/30 dark:bg-violet-500/10 dark:text-violet-200" },
   { key: "SEASON", label: "موسم", dot: "bg-amber-500", chip: "border-amber-200 bg-amber-50 text-amber-800 dark:border-amber-500/30 dark:bg-amber-500/10 dark:text-amber-200" },
+  // مناسباتُ الجمعية الخاصّة: تُضاف من بوّابتها، ولا تراها جمعيةٌ غيرُها.
+  { key: "CHARITY", label: "مناسبات الجمعية", dot: "bg-fuchsia-500", chip: "border-fuchsia-200 bg-fuchsia-50 text-fuchsia-800 dark:border-fuchsia-500/30 dark:bg-fuchsia-500/10 dark:text-fuchsia-200" },
   { key: "OTHER", label: "أخرى", dot: "bg-slate-400", chip: "border-slate-200 bg-slate-50 text-slate-700 dark:border-slate-700 dark:bg-slate-800/60 dark:text-slate-200" },
 ] as const;
 
@@ -42,6 +44,10 @@ export type CalendarEventView = {
   marked: boolean;
   /** جديدةٌ على هذا العضو — في البوّابة وحدَها. */
   isNew: boolean;
+  /** مناسبةٌ أضافتها الجمعيةُ المعروضةُ لنفسها — تُعدِّلها وتحذفها. */
+  own: boolean;
+  /** مناسبةٌ من زادٍ أخفتها الجمعيةُ المعروضةُ عن نفسها. */
+  hidden: boolean;
 };
 
 /**

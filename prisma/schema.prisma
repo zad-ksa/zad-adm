@@ -151,6 +151,8 @@ model Charity {
   mediaPosts              MediaPost[]
   mediaAccounts           CharityMediaAccount[]
   calendarMarks           CalendarEventCharity[]
+  calendarEvents          CalendarEvent[]
+  calendarHidden          CalendarEventHidden[]
 }
 
 /// معلومات الجمعية الثابتة لمنشئ وثائق المبادرات — رؤيتها، رسالتها، مجالها
@@ -1070,6 +1072,7 @@ enum RequestAction {
   // ملحقة في الآخر: إضافة قيمة لتعداد Postgres رخيصة، وإعادة الترتيب تستلزم
   // إعادة بناء النوع على بيانات حيّة.
   FORWARDED_DOWN // تمرير للمستوى الأدنى في السلسلة
+  WITHDRAWN // سحبُ صاحب القرار قرارَه قبل أن يفعل من بعده شيئاً
 }
 
 // سلسلة اعتماد — تُعرَّف من إعدادات الداشبورد
@@ -2936,15 +2939,22 @@ model CalendarEvent {
   /// تاريخٌ تقريبيٌّ: هجريٌّ يتبع رؤيةَ الهلال، أو لم يُعلن رسمياً بعد.
   approximate Boolean   @default(false)
 
+  /// مالكُ المناسبة: فارغٌ لمناسبات زاد المشتركة، وجمعيةٌ لما أضافته لنفسها —
+  /// لا تراها جمعيةٌ غيرُها، ولا تُحسب في «جديد».
+  charityId String?
+  charity   Charity? @relation(fields: [charityId], references: [id], onDelete: Cascade)
+
   createdById   String?
   createdByName String?
   createdAt     DateTime @default(now())
   updatedAt     DateTime @updatedAt
 
-  marks CalendarEventCharity[]
+  marks  CalendarEventCharity[]
+  hidden CalendarEventHidden[]
 
   @@index([startsOn])
   @@index([createdAt])
+  @@index([charityId])
 }
 
 /// «مرتبطة بالجمعية»: علامةٌ واحدةٌ لكلِّ (مناسبة × جمعية) يضعها أو يرفعها أيُّ الطرفين.
@@ -2957,6 +2967,20 @@ model CalendarEventCharity {
   /// ZAD | CHARITY
   markedSide   String
   markedByName String?
+  createdAt    DateTime      @default(now())
+
+  @@unique([eventId, charityId])
+  @@index([charityId])
+}
+
+/// مناسبةٌ من زادٍ أخفتها جمعيةٌ عن نفسها — تبقى عند زادٍ وعند غيرها.
+model CalendarEventHidden {
+  id           String        @id @default(uuid())
+  eventId      String
+  event        CalendarEvent @relation(fields: [eventId], references: [id], onDelete: Cascade)
+  charityId    String
+  charity      Charity       @relation(fields: [charityId], references: [id], onDelete: Cascade)
+  hiddenByName String?
   createdAt    DateTime      @default(now())
 
   @@unique([eventId, charityId])

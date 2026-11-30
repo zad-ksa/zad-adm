@@ -48,7 +48,8 @@ export async function createCalendarEvent(input: CalendarEventInput) {
   return guard("manage_calendar", async (session) => {
     const clean = cleanEventInput(input);
     if ("error" in clean) return clean;
-    const v = clean.value;
+    // ومناسبةُ زادٍ مشتركةٌ دائماً: «مناسبات الجمعية» تصنيفُ ما تضيفه الجمعيةُ لنفسها.
+    const v = { ...clean.value, category: clean.value.category === "CHARITY" ? ("OTHER" as const) : clean.value.category };
     const row = await prisma.calendarEvent.create({
       data: {
         ...v,
@@ -68,7 +69,11 @@ export async function updateCalendarEvent(id: string, input: CalendarEventInput)
   return guard("manage_calendar", async () => {
     const clean = cleanEventInput(input);
     if ("error" in clean) return clean;
-    const v = clean.value;
+    const owner = await prisma.calendarEvent.findUnique({ where: { id }, select: { charityId: true } });
+    if (!owner) return { error: "المناسبة غير موجودة" };
+    // مناسبةُ الجمعية تبقى في تصنيفها، ومناسبةُ زادٍ لا تُنقل إليه.
+    const category = owner.charityId ? "CHARITY" : clean.value.category === "CHARITY" ? "OTHER" : clean.value.category;
+    const v = { ...clean.value, category };
     // والتعديلُ لا يُحدِّث `createdAt`: «جديد» للمُضاف لا للمُعدَّل.
     await prisma.calendarEvent.update({
       where: { id },

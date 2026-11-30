@@ -1,7 +1,7 @@
 "use client";
 
 import { useMemo, useState } from "react";
-import { CalendarDays, Pencil, Sparkles, Star, Trash2 } from "lucide-react";
+import { CalendarDays, Eye, EyeOff, Pencil, Sparkles, Star, Trash2 } from "lucide-react";
 import { Dialog } from "@/components/console/Dialog";
 import { Segmented } from "@/components/console/layout";
 import { Badge, btn, cx } from "@/components/console/ui";
@@ -76,6 +76,9 @@ export default function EventsCalendar({
   onEdit,
   onDelete,
   onAddOn,
+  canEdit,
+  onToggleHidden,
+  hiddenLabel = "إخفاء عن جمعيتنا",
   toolbar,
 }: {
   events: CalendarEventView[];
@@ -88,6 +91,11 @@ export default function EventsCalendar({
   onDelete?: (event: CalendarEventView) => void;
   /** زرُّ إضافةٍ في اليوم — لزادٍ وحدَها. */
   onAddOn?: (day: string) => void;
+  /** هل يُعدَّل هذا ويُحذف؟ — الجمعيةُ لا تُعدِّل إلا مناسباتِها. وبلا دالّةٍ: كلُّها. */
+  canEdit?: (event: CalendarEventView) => boolean;
+  /** إخفاءُ مناسبةٍ من زادٍ عن الجمعية وحدَها — أو إعادتُها. */
+  onToggleHidden?: (event: CalendarEventView) => void;
+  hiddenLabel?: string;
   toolbar?: React.ReactNode;
 }) {
   // السنةُ كلُّها في صفحةٍ واحدة: من شهر اليوم (أو أوّل المدى) إلى آخره.
@@ -107,6 +115,8 @@ export default function EventsCalendar({
   // التصفيةُ استثناءٌ لا اختيار: كلُّ شيءٍ ظاهرٌ تلقائياً، والمضغوطُ يُخفى.
   const [hidden, setHidden] = useState<Set<CalendarCategory>>(new Set());
   const [onlyMarked, setOnlyMarked] = useState(false);
+  // المُخفاةُ عن الجمعية لا تُعرض، إلا حين يُطلب عرضُها لإعادتها.
+  const [showHidden, setShowHidden] = useState(false);
   const [openId, setOpenId] = useState<string | null>(null);
   const [openDay, setOpenDay] = useState<string | null>(null);
 
@@ -116,12 +126,16 @@ export default function EventsCalendar({
         (e) =>
           (e.endsOn ?? e.startsOn) >= today &&
           !hidden.has(e.category) &&
-          (!onlyMarked || e.marked)
+          (!onlyMarked || e.marked) &&
+          // وعند زادٍ تُعرض كلُّها: الإخفاءُ شأنُ الجمعية في تقويمها.
+          (!onToggleHidden || (showHidden ? e.hidden : !e.hidden))
       ),
-    [events, hidden, onlyMarked, today]
+    [events, hidden, onlyMarked, showHidden, onToggleHidden, today]
   );
   const byDay = useMemo(() => eventsByDay(filtered, today, CALENDAR_TO), [filtered, today]);
   const newCount = events.filter((e) => e.isNew).length;
+  const hiddenCount = events.filter((e) => e.hidden && (e.endsOn ?? e.startsOn) >= today).length;
+  const editable = (e: CalendarEventView) => (canEdit ? canEdit(e) : true);
   const open = openId ? events.find((e) => e.id === openId) ?? null : null;
 
   const toggleCat = (key: CalendarCategory) =>
@@ -165,7 +179,7 @@ export default function EventsCalendar({
       </div>
 
       <div className="flex flex-wrap items-center gap-1.5">
-        {CALENDAR_CATEGORIES.map((c) => {
+        {CALENDAR_CATEGORIES.filter((c) => c.key !== "CHARITY" || markable).map((c) => {
           const on = !hidden.has(c.key);
           return (
             <button
@@ -198,6 +212,22 @@ export default function EventsCalendar({
           >
             <Star className="size-3.5" />
             {markLabel} فقط
+          </button>
+        )}
+        {onToggleHidden && (hiddenCount > 0 || showHidden) && (
+          <button
+            type="button"
+            onClick={() => setShowHidden((v) => !v)}
+            aria-pressed={showHidden}
+            className={cx(
+              "inline-flex h-7 items-center gap-1.5 rounded-full border px-2.5 text-caption font-medium transition",
+              showHidden
+                ? "border-slate-400 bg-slate-100 text-slate-800 dark:border-slate-500 dark:bg-slate-800 dark:text-slate-100"
+                : "border-slate-200 bg-white text-slate-600 hover:bg-slate-50 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-300"
+            )}
+          >
+            <EyeOff className="size-3.5" />
+            {showHidden ? "رجوع للتقويم" : `المخفية (${hiddenCount})`}
           </button>
         )}
         {newCount > 0 && (
@@ -373,14 +403,20 @@ export default function EventsCalendar({
                   {open.marked ? `إلغاء «${markLabel}»` : markLabel}
                 </button>
               )}
+              {onToggleHidden && !open.own && (
+                <button type="button" onClick={() => onToggleHidden(open)} className={btn.secondary}>
+                  {open.hidden ? <Eye className="size-4" /> : <EyeOff className="size-4" />}
+                  {open.hidden ? "إظهار في تقويمنا" : hiddenLabel}
+                </button>
+              )}
               <span className="flex-1" />
-              {onEdit && (
+              {onEdit && editable(open) && (
                 <button type="button" onClick={() => { setOpenId(null); onEdit(open); }} className={btn.secondary}>
                   <Pencil className="size-4" />
                   تعديل
                 </button>
               )}
-              {onDelete && (
+              {onDelete && editable(open) && (
                 <button type="button" onClick={() => { setOpenId(null); onDelete(open); }} className={btn.iconDanger} aria-label="حذف">
                   <Trash2 className="size-4" />
                 </button>
@@ -397,6 +433,7 @@ export default function EventsCalendar({
               {open.isNew && <Badge tone="danger">جديد</Badge>}
               {open.approximate && <Badge tone="neutral">تاريخ تقريبي</Badge>}
               {open.marked && <Badge tone="gold">{markLabel}</Badge>}
+              {open.hidden && <Badge tone="neutral">مخفية عن الجمعية</Badge>}
             </div>
             <div>
               <p className="font-semibold text-slate-800 dark:text-slate-100">{eventDates(open)}</p>
@@ -452,6 +489,7 @@ function EventRow({
         <span className="flex shrink-0 items-center gap-1.5">
           {e.isNew && <Badge tone="danger">جديد</Badge>}
           {e.approximate && <Badge tone="neutral">تقريبي</Badge>}
+          {e.hidden && <Badge tone="neutral">مخفية</Badge>}
           <span className={cx("inline-flex h-5 items-center gap-1 rounded-full border px-2 text-caption font-medium", c.chip)}>
             <span className={cx("size-1.5 rounded-full", c.dot)} />
             {c.label}

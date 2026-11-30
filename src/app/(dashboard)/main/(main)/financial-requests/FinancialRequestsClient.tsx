@@ -29,7 +29,7 @@ const FinancialSettingsSheet = dynamic(() => import("@/components/financial/Fina
 type Status = "PENDING" | "RETURNED" | "APPROVED" | "REJECTED" | "DELEGATED";
 type Action =
   | "SUBMITTED" | "FORWARDED" | "FORWARDED_DOWN" | "APPROVED_FINAL"
-  | "REJECTED" | "RETURNED" | "DELEGATED" | "RESUBMITTED";
+  | "REJECTED" | "RETURNED" | "DELEGATED" | "RESUBMITTED" | "WITHDRAWN";
 
 type Employee = { id: string; name: string; role: string; avatarUrl?: string | null };
 type Attachment = { name?: string; url: string; size?: number };
@@ -96,6 +96,7 @@ const ACTION_CONFIG: Record<Action, { label: string; color: string; icon: Lucide
   RETURNED:       { label: "أُرجع للتعديل",          color: "text-amber-500",   icon: CornerUpLeft },
   DELEGATED:      { label: "حُوِّل التنفيذ",         color: "text-purple-500",  icon: UserCheck },
   RESUBMITTED:    { label: "أُعيد إرساله",           color: "text-blue-400",    icon: RefreshCw },
+  WITHDRAWN:      { label: "سحب قراره",              color: "text-slate-500",   icon: RefreshCw },
 };
 
 function timeAgo(date: string | Date) {

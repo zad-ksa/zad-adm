@@ -102,6 +102,15 @@ export function visibleRequestFilter(
       { status: "PENDING", currentReviewerId: employeeId },
       { status: "DELEGATED", delegatedToId: employeeId },
       { logs: { some: { actorId: employeeId, action: { in: DECIDED_ACTIONS } } } },
+      // وما مرّره أو حوّله ولم يُبتّ فيه بعد — ليسحبه صاحبُه إن لم يفعل من
+      // بعده شيئاً (`withdrawableBy`). في الاعتمادات العامة وحدَها: السحبُ لا
+      // يُعرض في صفحة الطلبات المالية.
+      ...(kind === "GENERAL"
+        ? ([
+            { status: "PENDING", logs: { some: { actorId: employeeId, action: { in: ["FORWARDED", "FORWARDED_DOWN"] } } } },
+            { status: "DELEGATED", logs: { some: { actorId: employeeId, action: "DELEGATED" } } },
+          ] satisfies Prisma.RequestWhereInput[])
+        : []),
     ],
   };
 }

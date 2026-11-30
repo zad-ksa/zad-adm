@@ -1,7 +1,8 @@
 "use client";
 
 import Image from "next/image";
-import { GitCompare, Link2, Paperclip } from "lucide-react";
+import { Download, GitCompare, Link2, Paperclip } from "lucide-react";
+import { downloadHref } from "@/components/FileOpenDownload";
 import { Badge } from "@/components/console/ui";
 import HashtagText from "@/components/console/HashtagText";
 import { PlatformRow } from "@/components/console/PlatformMark";
@@ -101,7 +102,19 @@ export default function MediaPostDetail({
       )}
 
       {post.imageUrl && (
-        <Image src={post.imageUrl} alt="" width={640} height={360} className="w-full rounded-lg object-cover" />
+        <div className="space-y-2">
+          <Image src={post.imageUrl} alt="" width={640} height={360} className="w-full rounded-lg object-cover" />
+          {/* تنزيلٌ لا عرض: الصورةُ من مخزنٍ آخر، فخاصيّةُ download وحدَها لا
+              تعمل عبر النطاقات — فتمرّ بـ/api/files/download. */}
+          <a
+            href={downloadHref(post.imageUrl, post.title || "تصميم المنشور")}
+            download
+            className="inline-flex h-9 items-center gap-2 rounded-md border border-primary/25 bg-primary/10 px-3.5 text-[13px] font-medium text-primary transition-colors hover:bg-primary hover:text-white dark:text-teal-300"
+          >
+            <Download className="size-4" />
+            تحميل التصميم
+          </a>
+        </div>
       )}
 
       {post.linkUrl && (

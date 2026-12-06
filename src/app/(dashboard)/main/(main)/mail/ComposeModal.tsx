@@ -2,7 +2,7 @@
 
 import { useEffect, useRef, useState } from "react";
 import Select from "@/components/console/Select";
-import { btn } from "@/components/console/ui";
+import { btn, cx } from "@/components/console/ui";
 import dynamic from "next/dynamic";
 import { X, Paperclip, Send, Loader2, AlertTriangle, Minus, Maximize2, Trash2, Check, RotateCw, Users, Building2, Undo2, ShieldCheck } from "lucide-react";
 import {
@@ -44,6 +44,16 @@ interface ComposeModalProps {
   currentUserId?: string; // so reply-all does not address you back to yourself
   /** رسالةٌ جديدةٌ مُعدّةٌ من خارج البريد (مشاركةُ محضرٍ PDF مثلاً): موضوعٌ ومرفقاتٌ مرفوعةٌ سلفاً. */
   preset?: { subject?: string; attachments?: { fileUrl: string; fileName: string; fileSize?: number }[] };
+  /**
+   * في موضعه من الصفحة لا في نافذةٍ فوقها — كجيميل: الردُّ يُكتب أسفلَ
+   * الرسالة التي يردّ عليها، والمحادثةُ تبقى مقروءةً فوقه.
+   *
+   * والمنطقُ هو هو: المستلمون والمرفقاتُ والحفظُ التلقائيُّ ومساراتُ الإرسال
+   * الثلاثة. المختلفُ غلافُه وحدَه، وثلاثةُ أشياءَ لا معنى لها في موضعه:
+   * التصغير (إلى أين؟)، وعنوانُ النافذة، وسطرُ الموضوع في الردّ — موضوعُه
+   * موضوعُ سلسلته، وهو مقروءٌ فوقه.
+   */
+  inline?: boolean;
 }
 
 // Resolved from the shared table rather than restated here — the old copy
@@ -156,7 +166,7 @@ function initialReplyRecipients(replyTo: any, replyAll: boolean, currentUserId?:
   return { to, cc };
 }
 
-export default function ComposeModal({ isOpen, onClose, employees, onSuccess, replyTo, replyAll = false, forwardMail, draft, currentUserId, preset }: ComposeModalProps) {
+export default function ComposeModal({ isOpen, onClose, employees, onSuccess, replyTo, replyAll = false, forwardMail, draft, currentUserId, preset, inline = false }: ComposeModalProps) {
   const roleLabels = useRoleLabels();
 
   const initialRecipients = initialReplyRecipients(replyTo, replyAll, currentUserId);
@@ -650,14 +660,22 @@ export default function ComposeModal({ isOpen, onClose, employees, onSuccess, re
     );
   }
 
-  return (
-    <div className="fixed inset-0 z-50 flex items-end sm:items-center justify-center p-0 sm:p-6 bg-slate-950/60 backdrop-blur-sm">
+  const shell = (
       <div
         dir="rtl"
-        className="relative bg-white dark:bg-slate-900 rounded-t-xl sm:rounded-xl border border-slate-200/70 dark:border-slate-800 shadow-[0_24px_64px_-24px_rgb(15_23_42/0.25)] w-full sm:max-w-3xl h-[92dvh] sm:h-[680px] sm:max-h-[90vh] flex flex-col overflow-hidden"
+        className={cx(
+          "relative bg-white dark:bg-slate-900 border border-slate-200/70 dark:border-slate-800 flex flex-col overflow-hidden",
+          inline
+            // في موضعه: بعرض المحادثة، وبطولِ ما كُتب فيه — لا طولٍ مفروض،
+            // فالصفحةُ هي التي تُمرَّر لا صندوقٌ داخلها.
+            ? "w-full rounded-xl"
+            : "rounded-t-xl sm:rounded-xl shadow-[0_24px_64px_-24px_rgb(15_23_42/0.25)] w-full sm:max-w-3xl h-[92dvh] sm:h-[680px] sm:max-h-[90vh]"
+        )}
       >
         <FileDropOverlay visible={draggingFile} />
-        {/* Header */}
+        {/* Header — ولا ترويسةَ في موضعه: الرسالةُ المردودُ عليها فوقه تقول
+            ما يقوله العنوان، وأفعالُه كلُّها في شريطه الأسفل. */}
+        {!inline && (
         <div className="flex items-center justify-between px-6 py-4 border-b border-slate-200/70 dark:border-slate-800 shrink-0">
           <h2 className="text-body font-semibold text-slate-900 dark:text-slate-100">{title}</h2>
           <div className="flex items-center gap-1">
@@ -687,6 +705,7 @@ export default function ComposeModal({ isOpen, onClose, employees, onSuccess, re
             </button>
           </div>
         </div>
+        )}
 
         {errorMessage && (
           <div className="mx-6 mt-4 flex items-center gap-2 px-4 py-3 rounded-xl bg-rose-500/[0.08] text-rose-600 dark:text-rose-400 text-body font-medium shrink-0">
@@ -883,7 +902,10 @@ export default function ComposeModal({ isOpen, onClose, employees, onSuccess, re
               </div>
             )}
 
-            {/* Subject field */}
+            {/* Subject field — ولا موضوعَ لردٍّ في موضعه: موضوعُه موضوعُ
+                سلسلته، وهو مقروءٌ فوقه. وإعادةُ التوجيه تبقى بسطرها، فمن
+                يوجّه قد يعيد العنوان. */}
+            {!(inline && replyTo) && (
             <div className="py-2 sm:py-3 flex items-center gap-2 sm:gap-4">
               <div className="w-16 text-body font-medium text-slate-500 dark:text-slate-400">الموضوع</div>
               <input
@@ -894,6 +916,7 @@ export default function ComposeModal({ isOpen, onClose, employees, onSuccess, re
                 className="flex-1 bg-transparent border-none focus:ring-0 outline-none text-body font-semibold text-slate-900 dark:text-slate-100 py-2 placeholder:text-slate-300 dark:placeholder:text-slate-600"
               />
             </div>
+            )}
           </div>
 
           {/* Body field — rich text editor */}
@@ -958,6 +981,28 @@ export default function ComposeModal({ isOpen, onClose, employees, onSuccess, re
             </button>
             <input type="file" ref={fileInputRef} onChange={handleFileChange} className="hidden" multiple />
 
+            {/* وفي موضعه: ما كان في الترويسة من أفعالٍ يأتي هنا — ولا تصغير. */}
+            {inline && (
+              <>
+                <button
+                  type="button"
+                  onClick={handleDiscard}
+                  title="إلغاء — وتُحذف المسودة"
+                  className={btn.iconDanger}
+                >
+                  <Trash2 className="w-4 h-4" />
+                </button>
+                <button
+                  type="button"
+                  onClick={handleClose}
+                  title="إغلاق (تُحفظ كمسودة)"
+                  className={btn.icon}
+                >
+                  <X className="w-4 h-4" />
+                </button>
+              </>
+            )}
+
             {/* Closing this window saves silently; without a marker there was no
                 way to tell whether it was safe to close. */}
             {serviceLacksApprover && (
@@ -1010,6 +1055,13 @@ export default function ComposeModal({ isOpen, onClose, employees, onSuccess, re
           </button>
         </div>
       </div>
+  );
+
+  if (inline) return shell;
+
+  return (
+    <div className="fixed inset-0 z-50 flex items-end sm:items-center justify-center p-0 sm:p-6 bg-slate-950/60 backdrop-blur-sm">
+      {shell}
     </div>
   );
 }

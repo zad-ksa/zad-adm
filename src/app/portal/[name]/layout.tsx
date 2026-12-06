@@ -9,6 +9,7 @@ import { effectiveCharityPermissions, memberTitleOf } from "@/lib/charityPermiss
 import { listCharityNotices } from "@/app/actions/charityNotifications";
 import { isMediaPlanEnabled } from "@/lib/mediaPlanToggle";
 import { fundraisingOpenFor } from "@/lib/portalFundraising";
+import { countNewCalendarEvents, isCalendarEnabled } from "@/lib/calendarData";
 
 export default async function CharityLayout({
   children,
@@ -125,6 +126,10 @@ export default async function CharityLayout({
   // الشريطُ، وتُفحص في الصفحة والأفعال من نفس الدالّة.
   const fundraisingEnabled = await fundraisingOpenFor(charity);
 
+  // والتقويمُ: مفتاحُه بيد زاد، وشارتُه ما أضافته زادٌ بعد آخر فتحٍ لهذا العضو.
+  const calendarEnabled = await isCalendarEnabled(charity.id);
+  const calendarNew = calendarEnabled ? await countNewCalendarEvents(session.id, charity.id) : 0;
+
   // وإشعاراتُ الحساب — آمنةٌ في نفسها (انظر `listCharityNotices`).
   const notices = await listCharityNotices();
 
@@ -146,6 +151,8 @@ export default async function CharityLayout({
       mediaWaiting={mediaWaiting}
       mediaPlanEnabled={mediaPlanEnabled}
       fundraisingEnabled={fundraisingEnabled}
+      calendarEnabled={calendarEnabled}
+      calendarNew={calendarNew}
       notices={notices}
     >
       {needsEmail && (

@@ -56,6 +56,11 @@ model Charity {
   /// صفُّ الجمعية لا صفُّ المنشور: واحدةٌ لا تتكرّر مع كلِّ يوم.
   publishingPlan String?
 
+  /// تفعيلُ تبويب «التقويم» في بوّابة هذه الجمعية — مفتاحٌ بيد زاد، ومتى أُشعل:
+  /// ما أُضيف قبل الإشعال لا يُعدّ «جديداً» عند أعضائها.
+  calendarEnabled   Boolean   @default(false)
+  calendarEnabledAt DateTime?
+
   // Timeline Configurations
   strategyTimelineName String? @default("التخطيط الاستراتيجي")
   strategyTimelineDept String? @default("STRATEGY")
@@ -145,6 +150,9 @@ model Charity {
   latestUpdates           LatestUpdate[]
   mediaPosts              MediaPost[]
   mediaAccounts           CharityMediaAccount[]
+  calendarMarks           CalendarEventCharity[]
+  calendarEvents          CalendarEvent[]
+  calendarHidden          CalendarEventHidden[]
 }
 
 /// معلومات الجمعية الثابتة لمنشئ وثائق المبادرات — رؤيتها، رسالتها، مجالها
@@ -272,6 +280,9 @@ model CharityUserCharity {
   /// العمود، فتُقرأ منه — ولا تُنقل نقلاً أعمى: مسمّى الحساب قد يكون صحيحاً
   /// في جمعيةٍ خاطئاً في أخرى، والصوابُ أن يُكتب حيث يُراجَع.
   title CharityUserTitle?
+
+  /// آخرُ فتحٍ لصفحة «التقويم» في هذه الجمعية — منه شارةُ «جديد» لهذا العضو وحدَه.
+  calendarSeenAt DateTime?
 
   // Administrator OF THIS CHARITY — the blanket "may do anything here" flag.
   //
@@ -1061,6 +1072,7 @@ enum RequestAction {
   // ملحقة في الآخر: إضافة قيمة لتعداد Postgres رخيصة، وإعادة الترتيب تستلزم
   // إعادة بناء النوع على بيانات حيّة.
   FORWARDED_DOWN // تمرير للمستوى الأدنى في السلسلة
+  WITHDRAWN // سحبُ صاحب القرار قرارَه قبل أن يفعل من بعده شيئاً
 }
 
 // سلسلة اعتماد — تُعرَّف من إعدادات الداشبورد
@@ -2909,4 +2921,68 @@ model DocRequest {
 
   @@index([charityId, status])
   @@index([status, scheduledStartDate])
+}
+
+// ── التقويم ──────────────────────────────────────────────────────────────────
+
+/// مناسبةٌ في التقويم المشترك: يضعها زاد، وتراها كلُّ جمعيةٍ فُعِّل لها التبويب.
+/// SQL: prisma/sql/calendar.sql — والتعبئةُ الأولى calendar-seed.sql.
+model CalendarEvent {
+  id          String    @id @default(uuid())
+  title       String
+  description String?   @db.Text
+  /// يومٌ مدنيٌّ لا لحظة. و`endsOn` للفترات (إجازة، موسم) — بلا قيمةٍ ليومٍ واحد.
+  startsOn    DateTime  @db.Date
+  endsOn      DateTime? @db.Date
+  /// SCHOOL | HOLIDAY | NATIONAL | RELIGIOUS | INTERNATIONAL | SEASON | OTHER
+  category    String    @default("OTHER")
+  /// تاريخٌ تقريبيٌّ: هجريٌّ يتبع رؤيةَ الهلال، أو لم يُعلن رسمياً بعد.
+  approximate Boolean   @default(false)
+
+  /// مالكُ المناسبة: فارغٌ لمناسبات زاد المشتركة، وجمعيةٌ لما أضافته لنفسها —
+  /// لا تراها جمعيةٌ غيرُها، ولا تُحسب في «جديد».
+  charityId String?
+  charity   Charity? @relation(fields: [charityId], references: [id], onDelete: Cascade)
+
+  createdById   String?
+  createdByName String?
+  createdAt     DateTime @default(now())
+  updatedAt     DateTime @updatedAt
+
+  marks  CalendarEventCharity[]
+  hidden CalendarEventHidden[]
+
+  @@index([startsOn])
+  @@index([createdAt])
+  @@index([charityId])
+}
+
+/// «مرتبطة بالجمعية»: علامةٌ واحدةٌ لكلِّ (مناسبة × جمعية) يضعها أو يرفعها أيُّ الطرفين.
+model CalendarEventCharity {
+  id           String        @id @default(uuid())
+  eventId      String
+  event        CalendarEvent @relation(fields: [eventId], references: [id], onDelete: Cascade)
+  charityId    String
+  charity      Charity       @relation(fields: [charityId], references: [id], onDelete: Cascade)
+  /// ZAD | CHARITY
+  markedSide   String
+  markedByName String?
+  createdAt    DateTime      @default(now())
+
+  @@unique([eventId, charityId])
+  @@index([charityId])
+}
+
+/// مناسبةٌ من زادٍ أخفتها جمعيةٌ عن نفسها — تبقى عند زادٍ وعند غيرها.
+model CalendarEventHidden {
+  id           String        @id @default(uuid())
+  eventId      String
+  event        CalendarEvent @relation(fields: [eventId], references: [id], onDelete: Cascade)
+  charityId    String
+  charity      Charity       @relation(fields: [charityId], references: [id], onDelete: Cascade)
+  hiddenByName String?
+  createdAt    DateTime      @default(now())
+
+  @@unique([eventId, charityId])
+  @@index([charityId])
 }

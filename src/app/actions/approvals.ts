@@ -14,6 +14,7 @@ import { isRequestCategory } from "@/lib/requestCategories";
 import { routeForCategory } from "@/lib/workflowRouting";
 import { createAppNotification } from "./notifications";
 import { revalidatePath } from "next/cache";
+import { withdrawableBy } from "@/lib/requestDecisions";
 
 // ── helpers ───────────────────────────────────────────────────────────────────
 
@@ -305,6 +306,59 @@ export async function reviewRequest(data: {
   }
 
   revalidatePath(page);
+}
+
+// ── سحب القرار ───────────────────────────────────────────────────────────────
+/**
+ * صاحبُ القرار يسحبه ليختار غيره — ما دام من وصله الطلبُ بعده لم يفعل شيئاً.
+ *
+ * يعود الطلبُ إليه كما كان قبل قراره: قيدَ المراجعة، في خطوته، بين يديه. ويُكتب
+ * «سحب قراره» في خط السير فلا يختفي ما جرى، ويُرفع إشعارُ من وصله ولم يقرأه.
+ * وفي الاعتمادات العامة وحدَها: للطلب المالي آثارٌ بعد الاعتماد لا تُسحب هكذا.
+ */
+export async function withdrawDecision(requestId: string) {
+  const session = await requireSession();
+  const request = await prisma.request.findUnique({
+    where: { id: requestId },
+    select: {
+      kind: true,
+      status: true,
+      logs: {
+        select: { action: true, actorId: true, createdAt: true, stepOrder: true },
+        orderBy: { createdAt: "asc" },
+      },
+    },
+  });
+  if (!request) throw new Error("الطلب غير موجود");
+  if (request.kind !== "GENERAL") throw new Error("لا يُسحب القرار في هذا النوع من الطلبات");
+  if (!withdrawableBy(request, session.id)) {
+    throw new Error("لا يمكن السحب: اتُّخذ في الطلب إجراءٌ بعد قرارك");
+  }
+  const last = request.logs[request.logs.length - 1];
+
+  await prisma.$transaction([
+    prisma.request.update({
+      where: { id: requestId },
+      data: {
+        status: "PENDING",
+        currentStepOrder: last.stepOrder,
+        currentReviewerId: session.id,
+        delegatedToId: null,
+        reviewedById: null,
+        reviewNote: null,
+        reviewedAt: null,
+      },
+    }),
+    prisma.requestLog.create({
+      data: { requestId, stepOrder: last.stepOrder, actorId: session.id, action: "WITHDRAWN" },
+    }),
+    // إشعارُ من وصله الطلبُ ولم يقرأه بعد: خبرٌ عن طلبٍ لم يعد عنده.
+    prisma.requestNotification.deleteMany({
+      where: { requestId, isRead: false, employeeId: { not: session.id } },
+    }),
+  ]);
+
+  revalidatePath("/main/approvals");
 }
 
 // ── إعادة إرسال طلب مرجع ─────────────────────────────────────────────────────

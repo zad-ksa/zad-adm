@@ -4,7 +4,7 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { CHARITY_ATTENDANCE_ENABLED, isCharityMailOpen } from "@/lib/featureFlags";
 import { hasCharityPermission, seesCharityServicesTab } from "@/lib/charityPermissions";
-import { ArrowLeft, Briefcase, Coins, FileText, FolderOpen, Mail, Megaphone, Palette, Scale, ShieldCheck, Target, Users, X } from "lucide-react";
+import { ArrowLeft, Briefcase, CalendarDays, Coins, FileText, FolderOpen, Mail, Megaphone, Palette, Scale, ShieldCheck, Target, Users, X } from "lucide-react";
 import ZadLogo from "@/components/ZadLogo";
 import PrivacyPolicyModal from "@/components/PrivacyPolicyModal";
 import { useState, useEffect } from "react";
@@ -78,6 +78,8 @@ export default function CharitySidebar({
   unreadMail = 0,
   mediaWaiting = 0,
   mediaPlanEnabled = false,
+  calendarEnabled = false,
+  calendarNew = 0,
   fundraisingEnabled = false,
 }: {
   charityName: string;
@@ -92,6 +94,8 @@ export default function CharitySidebar({
   mediaWaiting?: number;
   /** مفتاحُ ظهور تبويب الخطّة — بيد زاد. */
   mediaPlanEnabled?: boolean;
+  calendarEnabled?: boolean;
+  calendarNew?: number;
   /** تنميةُ الموارد: خدمةُ الجمعية والعلَم — يحسبهما التخطيط. */
   fundraisingEnabled?: boolean;
 }) {
@@ -148,6 +152,8 @@ export default function CharitySidebar({
     // تُطلب للمنح وللتخطيط وللعرض على شريك.
     { id: "doc-requests", label: "طلبات وثائق المشاريع", href: `/portal/${encodeURIComponent(charityName)}/doc-requests`, exact: true, icon: FileText, show: can("view_doc_requests") },
     { id: "media", label: "الخطة الإعلامية", href: `/portal/${encodeURIComponent(charityName)}/media`, exact: true, icon: Megaphone, show: mediaPlanEnabled, badge: mediaWaiting },
+    // التقويمُ: تُظهره زادٌ للجمعية، والعدّادُ ما أُضيف بعد آخر فتحٍ لهذا العضو.
+    { id: "calendar", label: "التقويم", href: `/portal/${encodeURIComponent(charityName)}/calendar`, exact: true, icon: CalendarDays, show: calendarEnabled, badge: calendarNew },
     // No permission: the library is reference material shared with every
     // charity, and it is read-only on the server whoever opens it.
     { id: "templates", label: "مكتبة النماذج", href: `/portal/${encodeURIComponent(charityName)}/templates`, exact: true, icon: FolderOpen, show: true },

@@ -1,3 +1,5 @@
+"use client";
+
 import type { ReactNode } from "react";
 
 /**
@@ -51,7 +53,8 @@ export default function LinkifiedText({
         href={href}
         target="_blank"
         rel="noopener noreferrer"
-        className="underline decoration-dotted underline-offset-2 break-all hover:text-primary dark:hover:text-teal-400"
+        onClick={(e) => e.stopPropagation()}
+        className="text-blue-600 underline underline-offset-2 break-all hover:text-blue-800 dark:text-sky-400 dark:hover:text-sky-300"
       >
         {url}
       </a>

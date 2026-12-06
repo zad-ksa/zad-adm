@@ -14,7 +14,7 @@ import ZadLogo from "@/components/ZadLogo";
 import { hasPermission } from "@/lib/permissions";
 import { useRoleLabels } from "@/components/RoleLabelsProvider";
 import { getSidebarCharities } from "@/app/actions/charity";
-import { ChevronDown, Target, Scale, DollarSign, Mail, Palette, Megaphone } from "lucide-react";
+import { ChevronDown, Target, Scale, DollarSign, Mail, Palette, Megaphone, CalendarDays } from "lucide-react";
 import dynamic from "next/dynamic";
 import PrivacyPolicyModal from "@/components/PrivacyPolicyModal";
 
@@ -245,6 +245,8 @@ export default function EmployeeSidebar({
   // لكل موظف: الرفعُ لا يحتاج صلاحية، والسلسلةُ تقرّر من يبتّ. والصلاحيتان
   // المالِيّتان تُوسِّعان ما يُرى وتفتحان الإعدادات داخل الصفحة.
   navItems.push({ label: "الطلبات المالية", href: "/main/financial-requests", icon: Receipt, badge: unreadFinancial });
+  // لكل موظف: التقويمُ المشترك يُقرأ بلا صلاحية، وتحريرُه بـ«التقويم» داخل الصفحة.
+  navItems.push({ label: "التقويم", href: "/main/calendar", icon: CalendarDays });
   // Kept in step with the gate on /main/admin itself: a tab that leads to a
   // redirect is worse than no tab, and a permission whose only entry point is
   // behind a tab it does not reveal is worse still.
@@ -515,7 +517,7 @@ export default function EmployeeSidebar({
               {isExpanded && <div className="h-px bg-slate-100 dark:bg-slate-800 mx-2" />}
               {renderGroup("الجمعيات", ["الجمعيات", "حسابات الجمعيات", "العقود", "الاستبيانات", "التواصل", "الاجتماعات", "طلبات التصاميم", "طلبات وثائق المشاريع"])}
               {isExpanded && <div className="h-px bg-slate-100 dark:bg-slate-800 mx-2" />}
-              {renderGroup("زاد", ["التحضير", "البريد الداخلي", "الاعتمادات", "الطلبات المالية", "آخر المستجدات", "الأخبار والإنجازات", "محاضر الاجتماعات", "منشئ وثائق المبادرات", "المهام والمنجزات", "مهامي", "مبادراتي"])}
+              {renderGroup("زاد", ["التحضير", "البريد الداخلي", "الاعتمادات", "الطلبات المالية", "التقويم", "آخر المستجدات", "الأخبار والإنجازات", "محاضر الاجتماعات", "منشئ وثائق المبادرات", "المهام والمنجزات", "مهامي", "مبادراتي"])}
               {isExpanded && <div className="h-px bg-slate-100 dark:bg-slate-800 mx-2" />}
               {renderGroup("لوحة التحكم", ["لوحة التحكم", "سلاسل الاعتماد"])}
             </>

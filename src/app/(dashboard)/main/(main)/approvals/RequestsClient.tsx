@@ -10,15 +10,23 @@ import {
   FileText, Link2, ExternalLink, Trash2,
   RefreshCw, MessageSquare, CornerUpLeft, Check, ShieldCheck,
   User, Calendar, ArrowRight, GitBranch, UserCheck, ChevronRight, Eye,
-  BellRing, Copy, ClipboardCheck, Search,
+  BellRing, Copy, ClipboardCheck, Search, Undo2,
 } from "lucide-react";
 import {
   createRequest, reviewRequest, resubmitRequest, deleteRequest,
-  getVisibleRequestsAndMarkRead,
+  getVisibleRequestsAndMarkRead, withdrawDecision,
 } from "@/app/actions/approvals";
+import LinkifiedText from "@/components/ui/LinkifiedText";
 import { copyToClipboard } from "@/lib/clipboard";
 import { useRoleLabels } from "@/components/RoleLabelsProvider";
-import { DECIDED_ACTION_NAMES } from "@/lib/requestDecisions";
+import { DECIDED_ACTION_NAMES, withdrawableBy } from "@/lib/requestDecisions";
+
+/** صورةٌ تُعرض مصغّرةً بجوار مرفقها — بامتدادها في الاسم أو الرابط. */
+const IMAGE_EXT = /\.(png|jpe?g|gif|webp|avif|bmp|svg|heic)(\?|#|$)/i;
+function isImageAttachment(att: { url?: string; name?: string; type?: string }): boolean {
+  if (att.type?.startsWith("image/")) return true;
+  return IMAGE_EXT.test(att.name ?? "") || IMAGE_EXT.test(att.url ?? "");
+}
 import { useRouter } from "next/navigation";
 import dynamic from "next/dynamic";
 import { Dialog } from "@/components/console/Dialog";
@@ -71,7 +79,7 @@ function CopyTextButton({ text, title }: { text: string; title: string }) {
 // ── Types ─────────────────────────────────────────────────────────────────────
 type Priority = "LOW" | "MEDIUM" | "HIGH" | "URGENT";
 type Status = "PENDING" | "RETURNED" | "APPROVED" | "REJECTED" | "DELEGATED";
-type Action = "SUBMITTED" | "FORWARDED" | "FORWARDED_DOWN" | "APPROVED_FINAL" | "REJECTED" | "RETURNED" | "DELEGATED" | "RESUBMITTED";
+type Action = "SUBMITTED" | "FORWARDED" | "FORWARDED_DOWN" | "APPROVED_FINAL" | "REJECTED" | "RETURNED" | "DELEGATED" | "RESUBMITTED" | "WITHDRAWN";
 
 type Employee = { id: string; name: string; role: string; avatarUrl?: string | null };
 
@@ -147,6 +155,7 @@ const ACTION_CONFIG: Record<Action, { label: string; color: string; icon: any }>
   RETURNED:      { label: "أُرجع للتعديل",           color: "text-amber-500",   icon: CornerUpLeft },
   DELEGATED:     { label: "حُوِّل التنفيذ",          color: "text-purple-500",  icon: UserCheck },
   RESUBMITTED:   { label: "أُعيد إرساله",            color: "text-blue-400",    icon: RefreshCw },
+  WITHDRAWN:     { label: "سحب قراره",              color: "text-slate-500",   icon: Undo2 },
 };
 
 
@@ -229,7 +238,7 @@ function RequestTimeline({ logs }: { logs: RequestLog[] }) {
                     <span className="text-caption text-slate-400 dark:text-slate-500 mr-auto">{timeAgo(log.createdAt)}</span>
                   </div>
                   {log.note && (
-                    <p className="mt-0.5 text-caption text-slate-500 dark:text-slate-400 bg-slate-50 dark:bg-slate-800/60 rounded-lg px-2 py-1">{log.note}</p>
+                    <p className="mt-0.5 whitespace-pre-wrap text-caption text-slate-500 dark:text-slate-400 bg-slate-50 dark:bg-slate-800/60 rounded-lg px-2 py-1"><LinkifiedText text={log.note} /></p>
                   )}
                 </div>
               </div>
@@ -243,11 +252,12 @@ function RequestTimeline({ logs }: { logs: RequestLog[] }) {
 
 // ── بطاقة الطلب ───────────────────────────────────────────────────────────────
 function RequestCard({
-  request, sessionId, allEmployees, onReview, onResubmit, onDelete,
+  request, sessionId, allEmployees, onReview, onResubmit, onDelete, onWithdraw,
 }: {
   request: Request; sessionId: string; allEmployees: Employee[];
   onReview: (r: Request) => void; onResubmit: (r: Request) => void;
   onDelete: (id: string) => void;
+  onWithdraw: (r: Request) => void;
 }) {
   const roleLabels = useRoleLabels();
   const [expanded, setExpanded] = useState(false);
@@ -264,6 +274,8 @@ function RequestCard({
 
   // السلسلة تسمّي المُراجع، ولا مسمّى ولا صلاحية تفعل.
   const isCurrentReviewer = request.status === "PENDING" && request.currentReviewerId === sessionId;
+  // سحبُ القرار: ما دام قرارُه آخرَ ما في السجلّ — لم يفعل من بعده شيئاً.
+  const canWithdraw = withdrawableBy(request, sessionId);
 
   const catInfo = REQUEST_CATEGORIES.find(c => c.key === request.category);
   const attachments = typeof request.attachments === 'string' ? JSON.parse(request.attachments) : request.attachments;
@@ -316,6 +328,13 @@ function RequestCard({
         <button onClick={() => onResubmit(request)}
           className="flex items-center gap-1 text-caption font-semibold bg-amber-500 hover:bg-amber-600 text-white px-2.5 py-1.5 rounded-lg transition-colors">
           <RefreshCw className="w-3 h-3" /> تعديل وإعادة إرسال
+        </button>
+      )}
+      {canWithdraw && (
+        <button onClick={() => onWithdraw(request)}
+          title="سحب قرارك لتختار إجراءً آخر — متاح ما دام من وصله الطلب لم يتخذ أي إجراء"
+          className="flex items-center gap-1 text-caption font-semibold border border-slate-300 dark:border-slate-600 text-slate-600 dark:text-slate-300 hover:border-primary hover:text-primary px-2.5 py-1.5 rounded-lg transition-colors">
+          <Undo2 className="w-3 h-3" /> سحب
         </button>
       )}
       {canDelete && (
@@ -403,7 +422,7 @@ function RequestCard({
                 </p>
                 <CopyTextButton text={request.body} title="نسخ نص الطلب" />
               </div>
-              <p className="text-caption text-slate-700 dark:text-slate-200 leading-relaxed whitespace-pre-wrap">{request.body}</p>
+              <p className="text-caption text-slate-700 dark:text-slate-200 leading-relaxed whitespace-pre-wrap"><LinkifiedText text={request.body} /></p>
             </div>
           )}
           {request.fileUrl && (
@@ -418,7 +437,13 @@ function RequestCard({
                 <a key={i} href={att.url} target="_blank" rel="noopener noreferrer"
                   className="flex items-center justify-between text-caption font-semibold text-primary hover:underline bg-primary/5 hover:bg-primary/10 rounded-xl px-3 py-2 transition-colors border border-primary/10">
                   <div className="flex items-center gap-2 overflow-hidden">
-                    <ExternalLink className="w-3.5 h-3.5 shrink-0" />
+                    {isImageAttachment(att) ? (
+                      // eslint-disable-next-line @next/next/no-img-element -- مصغّرةٌ من مخزن الملفات، لا تمرّ بمُحسِّن الصور
+                      <img src={att.url} alt="" loading="lazy"
+                        className="size-12 shrink-0 rounded-lg border border-primary/15 bg-white object-cover dark:bg-slate-800" />
+                    ) : (
+                      <ExternalLink className="w-3.5 h-3.5 shrink-0" />
+                    )}
                     <span className="truncate">{att.name || "ملف مرفق"}</span>
                   </div>
                   {att.size && <span className="text-caption text-primary/70 shrink-0 font-normal">{(att.size / 1024 / 1024).toFixed(2)} MB</span>}
@@ -442,7 +467,7 @@ function RequestCard({
                  request.status === "RETURNED"  ? "ملاحظات الإرجاع" :
                  request.status === "DELEGATED" ? "ملاحظات التحويل" : "سبب الرفض"}
               </p>
-              <p className="text-caption text-slate-700 dark:text-slate-200 leading-relaxed">{request.reviewNote}</p>
+              <p className="text-caption text-slate-700 dark:text-slate-200 leading-relaxed whitespace-pre-wrap"><LinkifiedText text={request.reviewNote} /></p>
             </div>
           )}
           <RequestTimeline logs={request.logs} />
@@ -521,6 +546,16 @@ export default function RequestsClient({ requests: initial, routes, canReviewAll
     }
   }
 
+  async function handleWithdraw(r: Request) {
+    const ok = await confirmAction({
+      title: "سحب قرارك؟",
+      message: `يعود الطلب «${r.title}» إليك لتختار إجراءً آخر.`,
+      confirmLabel: "سحب",
+    });
+    if (!ok) return;
+    await handleAction(() => withdrawDecision(r.id));
+  }
+
   async function handleDelete(id: string) {
     if (!(await confirmAction({ title: "هل تريد حذف هذا الطلب؟" }))) return;
     await handleAction(() => deleteRequest(id));
@@ -537,7 +572,7 @@ export default function RequestsClient({ requests: initial, routes, canReviewAll
   // يرى مَن تقف عندهم طلباته هو.
   const pendingByReviewer = useMemo(() => {
     const map = new Map<string, { employee: Employee; count: number }>();
-    for (const r of requests) {
+    for (const r of canReviewAll ? requests : requests.filter((x) => x.createdBy?.id === sessionId)) {
       if (r.status !== "PENDING" || !r.currentReviewer || r.currentReviewer.id === sessionId) continue;
       const entry = map.get(r.currentReviewer.id);
       if (entry) entry.count += 1;
@@ -574,7 +609,9 @@ export default function RequestsClient({ requests: initial, routes, canReviewAll
       !awaitingMe.some((a) => a.id === r.id) &&
       (r.logs || []).some(
         (l) => l.actor?.id === sessionId && DECIDED_ACTION_NAMES.includes(l.action)
-      )
+      ) ||
+      // وما مرّره أو حوّله وما زال سحبُه ممكناً: هنا يجده ليسحبه.
+      withdrawableBy(r, sessionId)
   );
 
   // Everything, for whoever is watching the pipeline rather than working it.
@@ -857,7 +894,8 @@ export default function RequestsClient({ requests: initial, routes, canReviewAll
               allEmployees={allEmployees}
               onReview={req => setReviewingReq(req)}
               onResubmit={req => setResubmitReq(req)}
-              onDelete={handleDelete} />
+              onDelete={handleDelete}
+              onWithdraw={handleWithdraw} />
           ))}
         </div>
       )}

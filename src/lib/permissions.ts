@@ -69,6 +69,8 @@ export const PERMISSION_GROUPS = [
       // وتُمنح يداً — ولم تُدرج في SERVICE_LINKED_PERMISSION_IDS — وإن كان
       // ربطُها بخدمة «الإعلامية» من شاشة الصلاحيات يبقى صفّاً واحداً متى أُريد.
       { id: "manage_media_plan", label: "الخطة الإعلامية" },
+      // التقويم المشترك: يراه كلُّ موظَّف، وهذه للإضافة والتعديل والحذف وإظهاره للجمعيات.
+      { id: "manage_calendar", label: "التقويم (إضافة وتعديل وإظهار للجمعيات)" },
       { id: "manage_communication", label: "إدارة التواصل" },
       { id: "manage_design_requests", label: "طلبات التصاميم" },
       { id: "delete_design_requests", label: "حذف طلبات التصاميم نهائياً" },

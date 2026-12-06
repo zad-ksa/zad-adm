@@ -2,7 +2,7 @@
 
 import { useRef, useState } from "react";
 import Select from "@/components/console/Select";
-import { btn } from "@/components/console/ui";
+import { btn, cx } from "@/components/console/ui";
 import dynamic from "next/dynamic";
 import {
   X,
@@ -81,6 +81,7 @@ export default function PortalComposeModal({
   willAwaitApproval,
   onClose,
   onSent,
+  inline = false,
 }: {
   charityName: string;
   colleagues: { id: string; name: string; title: string }[];
@@ -90,6 +91,12 @@ export default function PortalComposeModal({
   willAwaitApproval?: boolean;
   onClose: () => void;
   onSent: () => void;
+  /**
+   * في موضعه أسفل المحادثة لا في نافذةٍ فوقها — كجيميل، وكما في لوحة زاد.
+   * والمنطقُ هو هو؛ المختلفُ غلافُه، وسطرُ الموضوع في الردّ: موضوعُه موضوعُ
+   * سلسلته وهو مقروءٌ فوقه.
+   */
+  inline?: boolean;
 }) {
   const isReply = !!replyTarget;
   const [kind, setKind] = useState<"COLLEAGUES" | "SERVICE">(
@@ -206,13 +213,21 @@ export default function PortalComposeModal({
     }
   };
 
-  return (
-    <div className="fixed inset-0 z-50 flex items-end sm:items-center justify-center p-0 sm:p-6 bg-slate-950/60 backdrop-blur-sm">
+  const shell = (
       <div
         dir="rtl"
-        className="relative bg-white dark:bg-slate-900 rounded-t-xl sm:rounded-xl border border-slate-200/70 dark:border-slate-800 shadow-2xl w-full sm:max-w-3xl h-[92dvh] sm:h-[640px] sm:max-h-[90vh] flex flex-col overflow-hidden"
+        className={cx(
+          "relative bg-white dark:bg-slate-900 border border-slate-200/70 dark:border-slate-800 flex flex-col overflow-hidden",
+          inline
+            // بطولِ ما كُتب فيه: الصفحةُ هي التي تُمرَّر لا صندوقٌ داخلها.
+            ? "w-full rounded-xl"
+            : "rounded-t-xl sm:rounded-xl shadow-2xl w-full sm:max-w-3xl h-[92dvh] sm:h-[640px] sm:max-h-[90vh]"
+        )}
       >
         <FileDropOverlay visible={draggingFile} />
+        {/* ولا ترويسةَ في موضعه: الرسالةُ المردودُ عليها فوقه، والإغلاقُ في
+            شريطه الأسفل. */}
+        {!inline && (
         <div className="flex items-center justify-between px-5 py-4 border-b border-slate-200/70 dark:border-slate-800 shrink-0">
           <h2 className="text-base font-semibold text-slate-900 dark:text-slate-100">
             {isReply ? "الرد على رسالة" : resendTarget ? "تعديل رسالةٍ أُرجعت" : "رسالة جديدة"}
@@ -225,6 +240,7 @@ export default function PortalComposeModal({
             <X className="w-4 h-4" />
           </button>
         </div>
+        )}
 
         {errorMessage && (
           <div className="mx-5 mt-4 flex items-center gap-2 px-4 py-3 rounded-xl bg-rose-500/[0.08] text-rose-600 dark:text-rose-400 text-sm font-medium shrink-0">
@@ -331,6 +347,8 @@ export default function PortalComposeModal({
               </>
             )}
 
+            {/* ولا موضوعَ لردٍّ في موضعه: موضوعُه موضوعُ سلسلته. */}
+            {!(inline && isReply) && (
             <div className="py-3 flex items-center gap-4">
               <div className="w-16 text-sm font-medium text-slate-500 dark:text-slate-400">الموضوع</div>
               <input
@@ -341,6 +359,7 @@ export default function PortalComposeModal({
                 className="flex-1 bg-transparent border-none outline-none text-base font-semibold text-slate-900 dark:text-slate-100 py-2 placeholder:text-slate-300 dark:placeholder:text-slate-600"
               />
             </div>
+            )}
           </div>
 
           <MailRichTextEditor value={body} onChange={setBody} />
@@ -426,6 +445,18 @@ export default function PortalComposeModal({
             multiple
           />
 
+          {/* وفي موضعه: الإغلاقُ هنا بعد أن ذهبت الترويسة. */}
+          {inline && (
+            <button
+              type="button"
+              onClick={onClose}
+              title="إلغاء الرد"
+              className="w-9 h-9 flex items-center justify-center text-slate-500 dark:text-slate-400 hover:bg-rose-500/[0.10] hover:text-rose-500 rounded-full transition-colors"
+            >
+              <X className="w-4 h-4" />
+            </button>
+          )}
+
           <button
             onClick={handleSubmit}
             disabled={
@@ -441,6 +472,13 @@ export default function PortalComposeModal({
           </button>
         </div>
       </div>
+  );
+
+  if (inline) return shell;
+
+  return (
+    <div className="fixed inset-0 z-50 flex items-end sm:items-center justify-center p-0 sm:p-6 bg-slate-950/60 backdrop-blur-sm">
+      {shell}
     </div>
   );
 }

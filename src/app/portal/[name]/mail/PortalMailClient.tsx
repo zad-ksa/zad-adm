@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { btn, cx, listRow } from "@/components/console/ui";
 import {
   Mail,
@@ -208,6 +208,13 @@ export default function PortalMailClient({
     }
   };
 
+  // ويُنزَل إلى صندوق الردّ عند فتحه: هو أسفل المحادثة، وقد تطول فلا يُرى.
+  const replyBoxRef = useRef<HTMLDivElement | null>(null);
+  useEffect(() => {
+    if (!replyTarget) return;
+    replyBoxRef.current?.scrollIntoView({ behavior: "smooth", block: "end" });
+  }, [replyTarget]);
+
   const startReply = (mail: MailShape) => {
     // محادثة الخدمة يُردّ فيها على الفريقين؛ ومراسلة الزملاء على كاتبها.
     setReplyTarget(
@@ -386,6 +393,30 @@ export default function PortalMailClient({
               />
             ))}
           </div>
+
+          {/* الردُّ يُكتب أسفل المحادثة لا في نافذةٍ فوقها — كجيميل، وكما في
+              لوحة زاد. و`key` ليبدأ من جديدٍ إن تغيّر ما يُردُّ عليه. */}
+          {replyTarget && (
+            <div ref={replyBoxRef}>
+              <PortalComposeModal
+                key={`reply:${replyTarget.parentId}`}
+                inline
+                charityName={charityName}
+                colleagues={colleagues}
+                services={services}
+                replyTarget={replyTarget}
+                willAwaitApproval={willAwaitApproval}
+                onClose={() => setReplyTarget(null)}
+                onSent={() => {
+                  setReplyTarget(null);
+                  if (willAwaitApproval) setApprovalsVisible(true);
+                  setTab(willAwaitApproval ? "approvals" : "sent");
+                  setOpenMail(null);
+                  refresh();
+                }}
+              />
+            </div>
+          )}
         </div>
       ) : (
         <div className="bg-white dark:bg-slate-900 rounded-xl border border-slate-200 dark:border-slate-800 overflow-hidden">
@@ -557,22 +588,22 @@ export default function PortalMailClient({
         </div>
       )}
 
-      {(isComposeOpen || replyTarget || resendTarget) && (
+      {/* رسالةٌ جديدة، أو رسالةٌ أُرجعت من معمِّدها تُعاد — نافذةٌ كما كانت:
+          ليس لهما موضعٌ في محادثةٍ يُكتبان أسفلَه. والردُّ وحدَه في موضعه. */}
+      {(isComposeOpen || resendTarget) && (
         <PortalComposeModal
           charityName={charityName}
           colleagues={colleagues}
           services={services}
-          replyTarget={replyTarget}
+          replyTarget={null}
           resendTarget={resendTarget}
           willAwaitApproval={willAwaitApproval}
           onClose={() => {
             setIsComposeOpen(false);
-            setReplyTarget(null);
             setResendTarget(null);
           }}
           onSent={() => {
             setIsComposeOpen(false);
-            setReplyTarget(null);
             setResendTarget(null);
             // ما يقف على التعميد لا يظهر في «المُرسَل»، فمكانه تبويب الانتظار.
             if (willAwaitApproval) setApprovalsVisible(true);

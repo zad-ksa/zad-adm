@@ -65,6 +65,9 @@ type ThreadMessage = {
   serviceName?: string | null;
 };
 
+/** هدفُ المُنشِئ: رسالةٌ من السلسلة، وأيُّ فعلٍ أُريد بها. */
+type ComposerTarget = { message: ThreadMessage; all?: boolean; forward?: boolean };
+
 /**
  * شاشةُ قراءةِ رسالةٍ ومحادثتها — بعدّة اللوحة.
  *
@@ -73,8 +76,12 @@ type ThreadMessage = {
  */
 export default function MailViewClient({ session, mail, employees }: MailViewClientProps) {
   const router = useRouter();
-  const [replyTarget, setReplyTarget] = useState<{ message: ThreadMessage; all: boolean } | null>(null);
-  const [forwardTarget, setForwardTarget] = useState<ThreadMessage | null>(null);
+  /**
+   * ما يُكتب الآن: ردٌّ على رسالةٍ من السلسلة، أو ردٌّ على الكل، أو إعادةُ
+   * توجيه. وواحدٌ لا ثلاثة: المُنشِئُ في موضعه من الصفحة، فلو كان لكلِّ فعلٍ
+   * حالُه ظهر مُنشِئان تحت بعضهما.
+   */
+  const [composerTarget, setComposerTarget] = useState<ComposerTarget | null>(null);
   const [isConfirmDeleteOpen, setIsConfirmDeleteOpen] = useState(false);
   const [isDeleting, setIsDeleting] = useState(false);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
@@ -112,6 +119,21 @@ export default function MailViewClient({ session, mail, employees }: MailViewCli
   const [expanded, setExpanded] = useState<Set<string>>(
     () => new Set([lastMessageId, mail.openedId].filter(Boolean))
   );
+
+  /** هويّةُ ما يُكتب الآن — بها يُركَّب المُنشِئ من جديد كلّما تغيّر الهدف. */
+  const composerKey = composerTarget
+    ? `${composerTarget.forward ? "forward" : composerTarget.all ? "reply-all" : "reply"}:${composerTarget.message.id}`
+    : null;
+
+  const composerRef = useRef<HTMLDivElement | null>(null);
+  const openComposer = (target: ComposerTarget) => setComposerTarget(target);
+
+  // ويُنزَل إليه عند فتحه: هو أسفل المحادثة، وقد تكون طويلةً فلا يُرى فيُظنُّ
+  // أن الزرَّ لم يعمل.
+  useEffect(() => {
+    if (!composerKey) return;
+    composerRef.current?.scrollIntoView({ behavior: "smooth", block: "end" });
+  }, [composerKey]);
 
   /** رسالةٌ وصلتني ولم أقرأها بعد. */
   const isMineUnread = (message: ThreadMessage) =>
@@ -247,47 +269,49 @@ export default function MailViewClient({ session, mail, employees }: MailViewCli
                 message={message}
                 isExpanded={expanded.has(message.id)}
                 onToggle={() => toggleExpanded(message.id)}
-                onReply={() => setReplyTarget({ message, all: false })}
-                onReplyAll={() => setReplyTarget({ message, all: true })}
-                onForward={() => setForwardTarget(message)}
+                onReply={() => openComposer({ message, all: false })}
+                onReplyAll={() => openComposer({ message, all: true })}
+                onForward={() => openComposer({ message, forward: true })}
                 currentUserId={session?.id}
                 approverNames={mail.approverNames}
               />
             ))}
           </div>
+
+          {/* المُنشِئُ في موضعه أسفل المحادثة لا في نافذةٍ فوقها — كجيميل:
+              ما يُردُّ عليه يبقى مقروءاً وما كُتب أمامَه.
+              و`key` ليس زينة: المُنشِئُ يأخذ مستلميه ومتنَه من خاصّياته مرّةً
+              عند تركيبه، فلو بقي مركَّباً وتغيّر الهدفُ — «ردّ» ثمّ «ردٌّ على
+              الكل»، أو ردٌّ على رسالةٍ أخرى من السلسلة — بقي على حالِ أوّلِ
+              فتحٍ وهو ما لم يُطلب. وفي النافذة كان هذا بعيداً: الطبقةُ تحجب
+              الأزرار، فلا يُنقر زرٌّ ثانٍ حتى تُغلق. */}
+          {composerTarget && (
+            <div ref={composerRef}>
+              <ComposeModal
+                key={composerKey ?? "composer"}
+                inline
+                isOpen
+                onClose={() => setComposerTarget(null)}
+                employees={employees}
+                replyTo={composerTarget.forward ? undefined : composerTarget.message}
+                replyAll={!composerTarget.forward && !!composerTarget.all}
+                forwardMail={composerTarget.forward ? composerTarget.message : undefined}
+                currentUserId={session?.id}
+                onSuccess={(result) => {
+                  setComposerTarget(null);
+                  if (composerTarget.forward) return;
+                  // ردٌّ إلى جمعية وقف عند معمِّده: مكانه تبويب الانتظار، لا هذه الصفحة.
+                  if (result?.pending) {
+                    router.push("/main/mail?tab=approvals");
+                    return;
+                  }
+                  router.refresh();
+                }}
+              />
+            </div>
+          )}
         </div>
       </div>
-
-      {replyTarget && (
-        <ComposeModal
-          isOpen={!!replyTarget}
-          onClose={() => setReplyTarget(null)}
-          employees={employees}
-          replyTo={replyTarget.message}
-          replyAll={replyTarget.all}
-          currentUserId={session?.id}
-          onSuccess={(result) => {
-            setReplyTarget(null);
-            // ردٌّ إلى جمعية وقف عند معمِّده: مكانه تبويب الانتظار، لا هذه الصفحة.
-            if (result?.pending) {
-              router.push("/main/mail?tab=approvals");
-              return;
-            }
-            router.refresh();
-          }}
-        />
-      )}
-
-      {forwardTarget && (
-        <ComposeModal
-          isOpen={!!forwardTarget}
-          onClose={() => setForwardTarget(null)}
-          employees={employees}
-          forwardMail={forwardTarget}
-          currentUserId={session?.id}
-          onSuccess={() => setForwardTarget(null)}
-        />
-      )}
 
       <ConfirmDialog
         isOpen={isConfirmDeleteOpen}

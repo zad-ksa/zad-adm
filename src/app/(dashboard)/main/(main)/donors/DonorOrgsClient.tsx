@@ -2,6 +2,7 @@
 
 import { useMemo, useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
+import Link from "next/link";
 import { Building2, ExternalLink, FileText, Pencil, Plus, Search, Trash2 } from "lucide-react";
 import {
   EmptyState,
@@ -61,7 +62,10 @@ export default function DonorOrgsClient({
   const router = useRouter();
   const [, startTransition] = useTransition();
 
-  const [view, setView] = useState<View>("cards");
+  // الجدولُ أولاً: الجهاتُ تُقرا موازنةً — من فُتح بابُه، وكم رفعنا إليه،
+  // ومتى يُغلق — وذلك صفوفٌ تُقارن بالعين لا بطاقاتٌ تُقلَّب. والبطاقاتُ تبقى
+  // لمن أراد المجالاتَ والوصفَ في مساحةٍ أوسع.
+  const [view, setView] = useState<View>("table");
   const [exporting, setExporting] = useState(false);
   const [query, setQuery] = useState("");
   const [charityId, setCharityId] = useState<string>(ALL);
@@ -350,7 +354,18 @@ export default function DonorOrgsClient({
           <tbody className={tbodyClass}>
             {rows.map((r) => (
               <tr key={r.org.id} className={rowClass} onClick={() => router.push(`/main/donors/${r.org.id}`)}>
-                <td className={cx(tdClass, "font-medium text-slate-900 dark:text-slate-100")}>{r.org.name}</td>
+                {/* الاسمُ رابطٌ لا نقرةً على الصفِّ وحدها: يُفتح في لسانٍ جديد
+                    بالوسطى أو بـ Ctrl، ويُدرك بلوحة المفاتيح، ويقول للعين أنه
+                    مقصَد. ونقرةُ الصفِّ تبقى، فلا يُلزم أحدٌ بإصابة الاسم. */}
+                <td className={cx(tdClass, "font-medium text-slate-900 dark:text-slate-100")}>
+                  <Link
+                    href={`/main/donors/${r.org.id}`}
+                    onClick={(e) => e.stopPropagation()}
+                    className="rounded hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/40"
+                  >
+                    {r.org.name}
+                  </Link>
+                </td>
                 <td className={tdClass}>
                   <Badge tone={r.org.intakeStatus === "OPEN" ? "good" : "neutral"}>
                     {r.org.intakeStatus === "OPEN" ? "مفتوح" : "مغلق"}

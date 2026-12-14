@@ -6,6 +6,7 @@ import { getSession } from "@/lib/auth";
 import { hasPermission } from "@/lib/permissions";
 import { revalidatePath } from "next/cache";
 import { randomUUID } from "crypto";
+import { buildArchiveEntries, type ArchiveEntry, type ArchiveNode } from "@/lib/templateArchive";
 
 /**
  * One permission gates the whole tree: seeing it, and changing it.
@@ -193,6 +194,59 @@ export async function searchTemplateLibrary(scopeId: string | null, query: strin
     };
   } catch (error) {
     return { ok: false as const, error: error instanceof Error ? error.message : "تعذّر البحث" };
+  }
+}
+
+/** يُجمع الملف المضغوط في ذاكرة المتصفح، فله سقفٌ قبل أن تنهار الصفحة به. */
+const ARCHIVE_MAX_BYTES = 500 * 1024 * 1024;
+
+/**
+ * Every file under the given nodes, with the path each one takes in the zip.
+ *
+ * Only the list is built here. The browser fetches the files and zips them: a
+ * zip assembled on the server has to finish inside one function's time limit,
+ * and gives the person waiting nothing to look at until it does.
+ */
+export async function listTemplateArchive(
+  ids: string[]
+): Promise<{ ok: true; entries: ArchiveEntry[] } | { ok: false; error: string }> {
+  try {
+    await requireLibraryRead();
+
+    const unique = [...new Set(ids)].filter((id) => typeof id === "string" && id);
+    const select = {
+      id: true,
+      name: true,
+      kind: true,
+      parentId: true,
+      fileUrl: true,
+      fileSize: true,
+    } as const;
+    const orderBy = [{ kind: "asc" as const }, { name: "asc" as const }];
+
+    const found = new Map<string, ArchiveNode>();
+    let level = await prisma.templateNode.findMany({ where: { id: { in: unique } }, select, orderBy });
+    while (level.length) {
+      // ما سبقت رؤيته لا يُفتح ثانيةً — وبه ينتهي المشي ولو كان في الشجرة دورة.
+      const fresh = level.filter((n) => !found.has(n.id));
+      for (const n of fresh) found.set(n.id, n);
+      const folders = fresh.filter((n) => n.kind === "FOLDER").map((n) => n.id);
+      if (!folders.length) break;
+      level = await prisma.templateNode.findMany({
+        where: { parentId: { in: folders } },
+        select,
+        orderBy,
+      });
+    }
+
+    const entries = buildArchiveEntries([...found.values()]);
+    if (!entries.length) return { ok: false, error: "لا توجد ملفات للتحميل هنا" };
+    if (entries.reduce((sum, e) => sum + e.size, 0) > ARCHIVE_MAX_BYTES) {
+      return { ok: false, error: "الملفات أكبر من أن تُحمَّل دفعة واحدة (أكثر من 500 ميقا) — حدّد بعضها" };
+    }
+    return { ok: true, entries };
+  } catch (error) {
+    return { ok: false, error: error instanceof Error ? error.message : "تعذّر تجهيز الملفات" };
   }
 }
 
